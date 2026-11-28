@@ -21,6 +21,7 @@ Windows' own clipboard history (Win+V) keeps everything you copy, unfiltered: pa
 - **Enter** pastes into the window you were in; **Shift+Del** deletes the item; **Ctrl+P** pauses capture; **Esc** closes.
 - Items expire after **7 days**. History is capped at **10,000** items, oldest first.
 - Tray icon: pause, lock, wipe all, quit. `clipmind autostart on` starts it with Windows.
+- **`clipmind ui`** opens the full history in your browser: search, read whole clips, copy back, delete. It is opt-in and runs a local web server; read [the section below](#browse-in-your-browser-opt-in) first.
 
 ## Security in six points
 
@@ -28,7 +29,7 @@ Windows' own clipboard history (Win+V) keeps everything you copy, unfiltered: pa
 2. **Auto-clear quarantine.** New clips wait in RAM for 120 s before reaching disk. If the clipboard is cleared in that window, which is what password managers do after you paste, the clip is thrown away.
 3. **Encrypted at rest, key held by Windows Hello.** Each item is a sealed box (X25519 + AES-256-GCM). The private key is wrapped by a Windows Hello signature and kept in Credential Manager, never in a file. Only ciphertext and an expiry hour reach disk.
 4. **Locked by default.** While locked, the background process holds only the public key: it can add to history but **cannot read it**. It locks after 10 minutes idle and when Windows locks or sleeps. Unlocking needs Hello (PIN, face or fingerprint).
-5. **No network code.** A test bans network modules from the package, another checks that no HTTP client is among the dependencies, and the whole test suite runs with sockets blocked. There's no telemetry. Logs hold decisions and lengths, never text.
+5. **No network code**, with one opt-in exception described [below](#browse-in-your-browser-opt-in). A test bans network modules from the package (the one allowed file is the `ui` server), another checks that no HTTP client is among the dependencies, and the whole test suite runs with sockets blocked except for a loopback-only fixture used by the `ui` tests. There's no telemetry. Logs hold decisions and lengths, never text.
 6. **Deleting means deleted.** SQLite `secure_delete`, no WAL. Wipe-all removes every row and then destroys the key, so any leftover ciphertext becomes unreadable.
 
 What it does **not** protect against (malware running as you while unlocked, admins, memory forensics, and more) is spelled out in [THREAT_MODEL.md](THREAT_MODEL.md).
@@ -133,7 +134,24 @@ python -m clipmind run              # start (tray icon); Win+Alt+V opens the pop
 python -m clipmind status           # data folder, item count, key and model state (no unlock needed)
 python -m clipmind wipe             # delete all history and destroy the key
 python -m clipmind autostart on     # start with Windows (off to undo)
+python -m clipmind ui                # opt-in: browse history in your browser (loopback only)
 ```
+
+## Browse in your browser (opt-in)
+
+```bash
+python -m clipmind ui [--port N] [--no-open]
+```
+
+**This is a local HTTP server, which is network code.** The rest of clipmind has none, so here is exactly what this does:
+
+- You start it; the background process never does. It listens on `127.0.0.1` only, for as long as you leave it running.
+- Every API call needs a random per-run token (put in the URL fragment, which the browser doesn't send), and requests with a foreign `Host` or `Origin` are refused. There is no CORS, no external font, script or request: the page is served from the installed package.
+- It starts **locked**. Nothing is served until you approve Windows Hello, through the same unlock as the popup. It locks and exits after `idle_lock_minutes` (default 10) without use, and has a Lock button.
+- Rows the content filters flag are never sent. Previews are capped at 200 characters and the detail pane at 8,000; Copy writes the whole clip to the clipboard from the server side, marked private like paste.
+- Keys: `/` search, Up and Down move, Enter copies, Shift+Del asks to delete, Esc clears.
+
+The trade-offs (what a local malicious process could still do, and that your browser then holds decrypted text) are in [THREAT_MODEL.md](THREAT_MODEL.md#the-ui-command-opt-in-local-web-ui). To try the interface without Hello or real history: `python scripts/ui_demo.py --fake-unlock` serves a throwaway store of made-up clips (it refuses any folder it didn't create).
 
 ## Configuration
 
@@ -155,6 +173,7 @@ Optional `%APPDATA%\clipmind\config.json`. Lists are **added** to the built-in o
 - **Text only.** Images, files and rich text aren't captured.
 - **The real Windows Hello path is tested by hand, not in CI.** CI can't show a Hello prompt, so the tests and the bench use a stand-in signer. `pytest -m hello -s` exercises the real prompts. It passed on the author's laptop on 2026-11-10 (the same key unwrapped twice), and a cancelled prompt in a later run found [#13](https://github.com/NAMAN-VERMA-02/clipmind/issues/13), now fixed. Other devices (fingerprint, face, no TPM) haven't been tried.
 - **Firefox and Brave private windows** are detected from their known window titles, not verified live. Edge InPrivate and Chrome Incognito were verified.
+- **`clipmind ui` was tested with a stand-in unlocker, not the real Hello prompt.** The server tests and the screenshots use a fake unlock that exists only in the tests and in `scripts/ui_demo.py`.
 - **Paraphrase search is weak** (see above). Keyword search is reliable.
 - **Losing Hello loses history.** A PIN reset or a TPM clear makes old history unreadable. With 7-day expiry that's accepted.
 - Nothing expires while clipmind isn't running. Expiry runs first at every start.
