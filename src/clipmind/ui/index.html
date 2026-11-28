@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>clipmind</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23111214'/%3E%3Ccircle cx='12' cy='12' r='6' fill='none' stroke='%23C8A45A' stroke-width='1.6'/%3E%3Cpath d='M12 12V8' stroke='%23C8A45A' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">clipmind</h1>
+  <div class="search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+    <input id="q" type="text" role="combobox" aria-expanded="true" aria-controls="list" aria-label="Search clipboard history"
+           placeholder="Search by meaning or exact words" autocomplete="off" spellcheck="false" disabled>
+    <kbd class="slash" aria-hidden="true">/</kbd>
+  </div>
+  <div class="meta">
+    <span id="count" class="count"></span>
+    <button id="lock" class="btn quiet" type="button" hidden>
+      <svg class="icon i-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      Lock
+    </button>
+  </div>
+</header>
+
+<main id="main" data-phase="locked">
+  <section class="list-pane" aria-label="Clips">
+    <div class="stack" id="stack">
+      <ul id="list" role="listbox" aria-label="Clips"></ul>
+      <ul id="bars" class="bars" aria-hidden="true"></ul>
+      <div id="sweep" class="sweep" aria-hidden="true"></div>
+    </div>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  </section>
+  <section class="detail-pane" id="detail" aria-label="Clip detail"></section>
+</main>
+
+<footer class="keys" aria-label="Keyboard shortcuts">
+  <span><kbd>/</kbd> search</span>
+  <span><kbd>Up</kbd> <kbd>Down</kbd> move</span>
+  <span><kbd>Enter</kbd> copy</span>
+  <span><kbd>Shift</kbd>+<kbd>Del</kbd> delete</span>
+  <span><kbd>Esc</kbd> clear</span>
+  <span id="held" class="held"></span>
+</footer>
+<div id="live" class="sr" aria-live="polite"></div>
+</body>
+</html>
