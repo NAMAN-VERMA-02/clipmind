@@ -8,6 +8,8 @@ import json
 import logging
 import re
 import secrets
+import shutil
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -16,13 +18,16 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from clipmind import filters, keys
 from clipmind.search import Index
+from clipmind.store import Store
 
 log = logging.getLogger("clipmind.ui")
 
 UI_DIR = Path(__file__).parent / "ui"
+DEMO_CLIPS = Path(__file__).parent / "demo" / "clips.json"
 PREVIEW_CHARS = 200  # one-line preview in the list
 DETAIL_CHARS = 8_000  # the detail pane never gets more than this; Copy still copies the whole clip
 MAX_RESULTS = 60
@@ -68,7 +73,7 @@ class Locked(Exception):
 class Session:
     """Everything decrypted lives here, only while unlocked. The private key is dropped right after loading."""
 
-    def __init__(self, store, embedder, unlock: Callable[[], object], idle_seconds: float,
+    def __init__(self, store, embedder, unlock: Callable[[], object] | None, idle_seconds: float,
                  write_clip: Callable[..., None], clock: Callable[[], float] = time.monotonic):
         self.store, self.embedder, self._unlock, self.idle_seconds = store, embedder, unlock, idle_seconds
         self.write_clip, self.clock = write_clip, clock
@@ -77,6 +82,7 @@ class Session:
         self.unlocking = self.stopping = False
         self.reason = "start"  # why it is locked: start, manual, idle
         self.held_back = 0
+        self.demo, self.demo_dir = False, None
         self.last_used = clock()
 
     def touch(self) -> None:
@@ -85,7 +91,7 @@ class Session:
     def state(self) -> dict:
         with self.mu:
             out = {"locked": self.index is None, "unlocking": self.unlocking, "reason": self.reason,
-                   "stopping": self.stopping, "idle_seconds": self.idle_seconds}
+                   "stopping": self.stopping, "idle_seconds": self.idle_seconds, "demo": self.demo}
             if self.index is not None:
                 out.update(count=len(self.index), held_back=self.held_back)
             return out
@@ -120,6 +126,35 @@ class Session:
             self.touch()
         log.info("unlocked items=%d held_back=%d", len(index), held)
         return 200, self.state()
+
+    def start_demo(self) -> tuple[int, dict]:
+        """Switch to a fresh throwaway store of made-up clips. Nothing secret is in it, so no Hello; the real store
+        and key are never opened. The temp folder is deleted by cleanup()."""
+        with self.mu:
+            if self.stopping:
+                return 410, {"error": "stopped", "message": "This session ended. Run clipmind ui again."}
+            if self.unlocking:
+                return 409, {"error": "unlocking", "message": "Waiting for Windows Hello."}
+            if not self.demo:
+                self.lock("manual")
+                folder = Path(tempfile.mkdtemp(prefix="clipmind-demo-"))
+                (folder / ".clipmind-demo").write_text("throwaway demo store", encoding="utf-8")
+                priv = X25519PrivateKey.generate()
+                store = Store(str(folder / "history.db"), priv.public_key())
+                clips = json.loads(DEMO_CLIPS.read_text(encoding="utf-8"))
+                now = time.time()
+                for i, text in enumerate(clips):
+                    store.add(text, self.embedder.embed(text).astype(np.float16).tobytes(),
+                              now=now - (len(clips) - i) * 37 * 60)
+                self.store, self._unlock, self.demo, self.demo_dir = store, (lambda: priv), True, folder
+        return self.unlock()
+
+    def cleanup(self) -> None:
+        with self.mu:
+            if self.demo_dir is not None:
+                self.store.close()
+                shutil.rmtree(self.demo_dir, ignore_errors=True)
+                self.demo_dir = None
 
     def lock(self, reason: str = "manual") -> None:
         with self.mu:
@@ -204,6 +239,7 @@ class UiServer(ThreadingHTTPServer):
         finally:
             self._stop.set()
             self.session.lock("stopped")
+            self.session.cleanup()
             self.server_close()
 
     def stop(self) -> None:
@@ -298,6 +334,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/api/unlock":
                 return self._json(*session.unlock())
+            if self.path == "/api/demo":
+                return self._json(*session.start_demo())
             if self.path == "/api/lock":
                 session.lock("manual")
                 return self._json(200, session.state())

@@ -246,3 +246,40 @@ def test_kind(text, expected):
 def test_preview_is_one_short_line():
     assert preview("\n\n  first   line \nsecond") == "first line"
     assert len(preview("x" * 999)) == 200
+
+
+# --- demo mode -----------------------------------------------------------------------------------------------
+
+
+def test_demo_needs_the_token(rig):
+    assert rig.call("POST", "/api/demo", {}, token=False)[0] == 403
+    assert rig.call("POST", "/api/demo", {}, token="wrong")[0] == 403
+    assert rig.session.demo is False and rig.session.demo_dir is None
+
+
+def test_demo_uses_a_throwaway_store_and_never_the_real_one(tmp_path, loopback, monkeypatch):
+    import tempfile
+    from pathlib import Path
+
+    from clipmind import config
+
+    real = tmp_path / "real-data"
+    real.mkdir()
+    monkeypatch.setattr(config, "data_dir", lambda: real)  # a sentinel for the default location
+    rig = Rig(tmp_path)
+    try:
+        status, state, _ = rig.call("POST", "/api/demo", {})
+        assert status == 200 and state["demo"] is True and state["locked"] is False and state["count"] >= 30
+        assert rig.unlock_calls == 0  # no Hello for made-up data
+        folder = rig.session.demo_dir
+        assert folder.name.startswith("clipmind-demo-") and Path(tempfile.gettempdir()) in folder.parents
+        assert (folder / ".clipmind-demo").exists() and not real.joinpath("history.db").exists()
+        assert list(real.iterdir()) == []
+        clip_id = rig.call("GET", "/api/search?q=")[1]["items"][0]["id"]
+        assert rig.call("POST", "/api/delete", {"id": clip_id})[0] == 200
+        assert rig.store.count() == 5  # the real (test) store is untouched
+    finally:
+        rig.server.stop()
+        rig.thread.join(5)
+        rig.store.close()
+    assert not folder.exists()  # deleted on exit

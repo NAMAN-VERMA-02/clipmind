@@ -39,7 +39,7 @@ clipmind = "clipmind.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-clipmind = ["ui/*", "ui/fonts/*"]
+clipmind = ["ui/*", "ui/fonts/*", "demo/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
