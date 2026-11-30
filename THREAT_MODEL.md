@@ -46,6 +46,8 @@ Every stored item is a *sealed box*: a fresh X25519 key pair per item, ECDH with
 | What leaves the process | List rows carry a one-line preview of at most 200 characters; the detail pane at most 8,000 characters. The full text goes only to the clipboard, written by the server with the same private-clipboard formats as paste (A9). Every row is re-checked by the content filters at unlock; a row they flag (for example one stored before a filter got stricter) is held back and never sent. |
 | No logs of content | Request lines (which carry search text) aren't logged at all. |
 
+**Demo mode.** `clipmind ui --demo`, or the "Try it with demo data" button (`POST /api/demo`, token required), switches the server to a store of made-up clips. It is a new folder from `tempfile.mkdtemp` with a new key pair generated in memory, so no Hello is needed and nothing secret is in it. It never opens the real `history.db` or Credential Manager entry, and the folder is deleted when the server exits. The real unlock path (`keys.unlock`) is unchanged and a test checks both. Deletes and copies in demo mode act on the temp store only. Switching to demo clears the real history from memory first.
+
 **What a local malicious process can still do.**
 
 - It can scan loopback ports and find the server. Without the token every API call is 403, and the static page holds no data.

@@ -135,6 +135,7 @@ python -m clipmind status           # data folder, item count, key and model sta
 python -m clipmind wipe             # delete all history and destroy the key
 python -m clipmind autostart on     # start with Windows (off to undo)
 python -m clipmind ui                # opt-in: browse history in your browser (loopback only)
+python -m clipmind ui --demo         # made-up clips in a temp folder, no Hello, deleted on exit
 ```
 
 ## Browse in your browser (opt-in)
@@ -151,7 +152,9 @@ python -m clipmind ui [--port N] [--no-open]
 - Rows the content filters flag are never sent. Previews are capped at 200 characters and the detail pane at 8,000; Copy writes the whole clip to the clipboard from the server side, marked private like paste.
 - Keys: `/` search, Up and Down move, Enter copies, Shift+Del asks to delete, Esc clears.
 
-The trade-offs (what a local malicious process could still do, and that your browser then holds decrypted text) are in [THREAT_MODEL.md](THREAT_MODEL.md#the-ui-command-opt-in-local-web-ui). To try the interface without Hello or real history: `python scripts/ui_demo.py --fake-unlock` serves a throwaway store of made-up clips (it refuses any folder it didn't create).
+The trade-offs (what a local malicious process could still do, and that your browser then holds decrypted text) are in [THREAT_MODEL.md](THREAT_MODEL.md#the-ui-command-opt-in-local-web-ui). **Try it:** `python -m clipmind ui --demo` loads 42 made-up clips (about 4 KB, shipped in the package) into a fresh temp store. It never opens your history or your key, and the folder is deleted when you stop it. The same thing is behind the "Try it with demo data" button on an empty history, and a banner says when you're looking at demo data. The page also has a short tour (the Tour button).
+
+To script the interface without Hello or real history: `python scripts/ui_demo.py --fake-unlock` serves a throwaway store of made-up clips (it refuses any folder it didn't create).
 
 ## Configuration
 
