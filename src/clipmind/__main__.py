@@ -63,6 +63,48 @@ def autostart(on: bool) -> int:
     return 0
 
 
+def ui(port: int, no_open: bool, demo: bool = False) -> int:
+    import os
+
+    from clipmind import config, keys, win32
+    from clipmind.embed import Embedder
+    from clipmind.store import Store
+    from clipmind.ui_server import Session, UiServer
+
+    cfg = config.load()
+    public = None if demo else keys.public_key()
+    model = config.data_dir() / "models" / cfg["model"]  # model weights only; demo never opens history.db
+    if public is None and not demo:
+        print("No history yet. Run 'clipmind run' once to set up the key, or look around with 'clipmind ui --demo'.")
+        return 1
+    if not (model / "model.safetensors").exists():
+        print(f"Model not found in {model}.\nRun once: python scripts/fetch_model.py {cfg['model']}")
+        return 1
+    win32.harden_process()
+    store = None
+    if not demo:
+        store = Store(str(config.data_dir() / "history.db"), public, ttl_hours=cfg["ttl_days"] * 24,
+                      max_items=cfg["max_items"])
+        store.expire()
+    session = Session(store, Embedder(model), keys.unlock, cfg["idle_lock_minutes"] * 60, win32.set_text)
+    if demo:
+        session.start_demo()
+    server = UiServer(session, port)
+    gate = "Demo data in a temp folder that is deleted on exit" if demo else "Locked until Windows Hello"
+    print(f"clipmind ui: {server.url}\nLoopback only. {gate}; locks and exits after "
+          f"{cfg['idle_lock_minutes']} minutes idle. Ctrl+C stops it.")
+    if not no_open:
+        os.startfile(server.url)  # noqa: S606 - opens the default browser on our own loopback URL
+    try:
+        server.run()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if store is not None:
+            store.close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="clipmind", description="Private clipboard history for Windows.")
     parser.add_argument("--version", action="version", version=f"clipmind {__version__}")
@@ -73,7 +115,13 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--yes", action="store_true", help="don't ask")
     a = sub.add_parser("autostart", help="start clipmind when you sign in")
     a.add_argument("state", choices=["on", "off"])
+    u = sub.add_parser("ui", help="browse history in your browser (loopback only, Windows Hello unlock)")
+    u.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (default: a free one)")
+    u.add_argument("--no-open", action="store_true", help="print the URL, don't open the browser")
+    u.add_argument("--demo", action="store_true", help="made-up clips in a temp store, no Hello, deleted on exit")
     args = parser.parse_args(argv)
+    if args.cmd == "ui":
+        return ui(args.port, args.no_open, args.demo)
     if args.cmd == "status":
         return status()
     if args.cmd == "wipe":

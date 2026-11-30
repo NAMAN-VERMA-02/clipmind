@@ -23,7 +23,8 @@ You'll get an acknowledgement within 7 days. Fixes for confirmed issues ship in 
 
 - a secret type that clipmind claims to filter but stores;
 - a way to read stored history without a Windows Hello prompt;
-- any network activity by clipmind;
+- any network activity by clipmind other than the opt-in `clipmind ui` loopback server;
+- a way to read history through `clipmind ui` without the token or without a successful Windows Hello unlock, or to reach it from a non-loopback address or a foreign web page;
 - clip text reaching logs, crash reports, toasts or any file other than the encrypted DB;
 - items that survive wipe-all or expiry in decryptable form.
 

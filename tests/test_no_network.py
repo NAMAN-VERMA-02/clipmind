@@ -17,6 +17,11 @@ BANNED_MODULES = {
     "grpc", "paramiko", "huggingface_hub", "webbrowser",
 }
 # ctypes could reach the network through these DLLs without importing anything Python-side.
+# The one module that may serve on loopback, and exactly what it may import. Nothing else may import it
+# except the `ui` subcommand, so the capture daemon can't start a server by accident.
+UI_MODULE = "ui_server.py"
+UI_ALLOWED = {"http.server", "urllib.parse"}
+UI_IMPORTERS = {"__main__.py"}
 BANNED_DLLS = re.compile(r"ws2_32|wsock32|winhttp|wininet|urlmon|dnsapi|iphlpapi", re.IGNORECASE)
 BANNED_DISTS = {"requests", "urllib3", "httpx", "aiohttp", "huggingface-hub", "websockets", "grpcio"}
 
@@ -49,7 +54,16 @@ def test_package_imports_no_network_module(path):
         else:
             continue
         for name in names:
+            if path.name == UI_MODULE and name in UI_ALLOWED:
+                continue
             assert name.split(".")[0] not in BANNED_MODULES, f"{path.name} imports {name}"
+
+
+def test_only_the_ui_command_imports_the_server():
+    for path in _sources():
+        text = path.read_text(encoding="utf-8")
+        if path.name not in UI_IMPORTERS and path.name != UI_MODULE:
+            assert "ui_server" not in text, f"{path.name} reaches the ui server"
 
 
 @pytest.mark.parametrize("path", _sources(), ids=lambda p: p.name)
