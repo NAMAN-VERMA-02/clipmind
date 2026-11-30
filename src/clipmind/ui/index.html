@@ -12,14 +12,17 @@
 <body>
 <header class="top">
   <h1 class="brand">clipmind</h1>
-  <div class="search">
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
-    <input id="q" type="text" role="combobox" aria-expanded="true" aria-controls="list" aria-label="Search clipboard history"
-           placeholder="Search by meaning or exact words" autocomplete="off" spellcheck="false" disabled>
-    <kbd class="slash" aria-hidden="true">/</kbd>
-  </div>
+  <p id="demo" class="demo-note" hidden>
+    <span>Demo data. Nothing here is yours.</span>
+    <button id="demo-use" class="linkbtn" type="button">Use my data
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
+  </p>
   <div class="meta">
-    <span id="count" class="count"></span>
+    <button id="help" class="btn quiet" type="button" aria-label="How to use clipmind">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8"/><path d="M12 17h.01"/></svg>
+      Tour
+    </button>
+    <span id="state" class="state">Locked</span>
     <button id="lock" class="btn quiet" type="button" hidden>
       <svg class="icon i-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
       Lock
@@ -27,8 +30,38 @@
   </div>
 </header>
 
+<section class="hero" id="hero" aria-labelledby="hero-title" hidden>
+  <div class="hero-glow" aria-hidden="true"></div>
+  <h2 class="hero-mark" id="hero-title">clip<span>mind</span></h2>
+  <p class="hero-line" id="hero-line">Clipboard history you search by meaning. Secrets are never stored, and it all stays locked behind Windows Hello.</p>
+  <div class="hero-cta">
+    <button type="button" class="btn brass" id="hero-a">Try it with demo data</button>
+    <button type="button" class="btn" id="hero-b">How it works</button>
+  </div>
+  <div class="hero-chips" aria-hidden="true">
+    <div class="chip c-text"><b></b><span>Exam timetable: DBMS 2 Dec, OS 5 Dec</span></div>
+    <div class="chip c-code"><b></b><span>git stash push -m "wip"</span></div>
+    <div class="chip c-link"><b></b><span>github.com/microsoft/PowerToys</span></div>
+  </div>
+</section>
+
+<section class="block search-block" aria-labelledby="h-search">
+  <div class="block-head"><h2 id="h-search">Search</h2><kbd class="slash" aria-hidden="true">/</kbd></div>
+  <div class="block-body">
+    <div class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+      <input id="q" type="text" role="combobox" aria-expanded="true" aria-controls="list" aria-label="Search clipboard history"
+             placeholder="Search by meaning or exact words" autocomplete="off" spellcheck="false" disabled>
+    </div>
+  </div>
+</section>
+
 <main id="main" data-phase="locked">
-  <section class="list-pane" aria-label="Clips">
+  <section class="block list-pane" aria-labelledby="h-history">
+    <div class="block-head">
+      <h2 id="h-history">History</h2>
+      <span class="head-meta"><span id="held" class="held"></span><span id="count" class="count"></span></span>
+    </div>
     <div class="stack" id="stack">
       <ul id="list" role="listbox" aria-label="Clips"></ul>
       <ul id="bars" class="bars" aria-hidden="true"></ul>
@@ -36,7 +69,10 @@
     </div>
     <div id="notice" class="notice" role="status" aria-live="polite"></div>
   </section>
-  <section class="detail-pane" id="detail" aria-label="Clip detail"></section>
+  <section class="block clip-pane" aria-labelledby="h-clip">
+    <div class="block-head"><h2 id="h-clip">Clip</h2><span id="clipmeta" class="head-meta"></span></div>
+    <div id="detail" class="clip-body"></div>
+  </section>
 </main>
 
 <footer class="keys" aria-label="Keyboard shortcuts">
@@ -45,7 +81,6 @@
   <span><kbd>Enter</kbd> copy</span>
   <span><kbd>Shift</kbd>+<kbd>Del</kbd> delete</span>
   <span><kbd>Esc</kbd> clear</span>
-  <span id="held" class="held"></span>
 </footer>
 <div id="live" class="sr" aria-live="polite"></div>
 </body>

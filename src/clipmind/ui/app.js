@@ -1,4 +1,7 @@
 // clipmind ui. All clip text is set with textContent, never as markup.
+import { clearFocus, focusActive, focusOn, initPhysics, insideActive, reduced } from "./fx.js";
+import * as tour from "./tour.js";
+
 // The token arrives in the URL fragment (never sent to the server). Strip it from the address bar and history,
 // and keep it for this tab only so a reload still works.
 let token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
@@ -10,8 +13,7 @@ history.replaceState(null, "", location.pathname);
 
 const $ = (id) => document.getElementById(id);
 const el = { main: $("main"), q: $("q"), list: $("list"), bars: $("bars"), stack: $("stack"), notice: $("notice"),
-  detail: $("detail"), count: $("count"), lock: $("lock"), held: $("held"), live: $("live") };
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  demo: $("demo"), help: $("help"), detail: $("detail"), meta: $("clipmeta"), state: $("state"), count: $("count"), lock: $("lock"), held: $("held"), live: $("live") };
 
 const state = { phase: "locked", reason: "start", items: [], sel: -1, query: "", asking: null, copied: null,
   seq: 0, idleMinutes: 10, lastActive: Date.now() };
@@ -64,6 +66,11 @@ function icon(name) {
   return svg;
 }
 
+// One marker per clip type, used in rows and in the Clip head: text is a rounded square, code a square, link a pill.
+function marker(kind) {
+  return h("span", { class: `mk mk-${kind}`, title: KIND_LABEL[kind] }, icon(kind));
+}
+
 function h(tag, props = {}, ...kids) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -114,6 +121,8 @@ function transition(update) {
 
 let shownCount = 0, countFrame = 0;
 function setCount(n) {
+  heroCount = n;
+  heroSync();
   cancelAnimationFrame(countFrame);
   const from = shownCount, t0 = performance.now();
   const text = (v) => `${v} clip${v === 1 ? "" : "s"}`;
@@ -135,6 +144,9 @@ function setPhase(phase, reason = state.reason) {
   const open = phase === "unlocked";
   el.q.disabled = !open;
   el.lock.hidden = !open;
+  el.state.textContent = open ? "Unlocked" : "Locked";
+  heroSync();
+  el.state.classList.toggle("open", open);
   if (!open) {
     el.q.value = "";
     state.query = "";
@@ -187,13 +199,15 @@ function renderNotice() {
   }
   notice("over", reason === "manual" ? "Locked" : "History is locked",
     h("p", {}, reason === "manual" ? "Clips were cleared from memory. Unlock to search them again."
-      : "Clips stay encrypted until you unlock with Windows Hello. Nothing is shown before that."), unlock);
+      : "Clips stay encrypted until you unlock with Windows Hello. Nothing is shown before that."), unlock,
+    ...(state.demo ? [] : [h("p", { class: "alt" }, h("button", { class: "linkbtn", type: "button", onclick: startDemo }, "Or look around with demo data"))]));
 }
 
 function renderEmpty() {
   notice("inline", "No clips yet",
     [h("p", {}, "Anything you copy appears here once clipmind is capturing. Start it with ", h("code", {}, "clipmind run"), "."),
-      h("p", {}, "Secrets, such as passwords, keys and card numbers, are never stored.")]);
+      h("p", {}, "Secrets, such as passwords, keys and card numbers, are never stored.")],
+    ...(state.demo ? [] : [h("button", { class: "btn brass", type: "button", onclick: startDemo }, "Try it with demo data")]));
 }
 
 function renderNoResults() {
@@ -213,21 +227,41 @@ async function unlockNow() {
     state.error = e.status === 401 ? e.message : "Something went wrong while unlocking. Try again.";
     return setPhase("failed");
   }
+  await enter();
+}
+
+async function startDemo() {
+  try {
+    await api("/api/demo", {});
+  } catch (e) {
+    return handleError(e);
+  }
+  state.demo = true;
+  el.demo.hidden = false;
+  heroSync();
+  await enter();
+}
+
+async function enter() {
   const items = await fetchItems("");
   if (!items) return;
-  const animate = !reduced.matches;
+  const animate = !reduced.matches && state.phase !== "unlocked";
   state.items = items;
   state.sel = items.length ? 0 : -1;
   Object.assign(state, { phase: "unlocked", reason: "unlocked" });
   el.main.dataset.phase = "unlocked";
   el.q.disabled = false;
   el.lock.hidden = false;
+  el.bars.hidden = true;
+  el.state.textContent = "Unlocked";
+  el.state.classList.add("open");
   renderList();
   renderNotice();
   renderDetail(false);
   refreshState();
-  el.q.focus();
-  if (!animate) return void (el.bars.hidden = true);
+  if (!tour.isOpen()) el.q.focus();
+  if (!animate) return;
+  el.bars.hidden = false;
   el.stack.classList.add("revealing");
   el.list.addEventListener("animationend", () => {
     el.stack.classList.remove("revealing");
@@ -263,6 +297,9 @@ async function refreshState() {
   try {
     const s = await api("/api/state");
     state.idleMinutes = Math.round(s.idle_seconds / 60) || state.idleMinutes;
+    state.demo = s.demo;
+    el.demo.hidden = !s.demo;
+    heroSync();
     if (s.locked && state.phase === "unlocked") setPhase("locked", s.reason);
     if (s.stopping) goStopped("idle");
     if (!s.locked) {
@@ -274,11 +311,31 @@ async function refreshState() {
   }
 }
 
+// --- welcome hero: demo mode, or an unlocked but empty history ------------------------------------------------
+
+let heroCount = null;
+function heroSync() {
+  const hero = $("hero");
+  hero.hidden = !(state.demo || (state.phase === "unlocked" && heroCount === 0));
+  $("hero-a").textContent = state.demo ? "Search the demo" : "Try it with demo data";
+  $("hero-b").textContent = state.demo ? "Use my data" : "How it works";
+  $("hero-line").textContent = state.demo
+    ? "42 sample clips are loaded: notes, code and links. Search them by what they mean, not just the words."
+    : "Clipboard history you search by meaning. Secrets are never stored, and it all stays locked behind Windows Hello.";
+}
+$("hero-a").addEventListener("click", () => {
+  if (!state.demo) return startDemo();
+  if (!el.q.value) el.q.value = "when are my exams";
+  el.q.focus();
+  el.q.dispatchEvent(new Event("input", { bubbles: true }));
+});
+$("hero-b").addEventListener("click", () => (state.demo ? $("demo-use") : $("help")).click());
+
 // --- list and detail ---------------------------------------------------------------------------------------
 
 function rowFor(item, i) {
   const selected = i === state.sel;
-  const node = h("li", { class: state.copied === item.id ? "row pulse" : "row", role: "option", id: `r${item.id}`, "aria-selected": String(selected),
+  const node = h("li", { class: state.copied === item.id ? "row pulse" : "row", "data-kind": item.kind, role: "option", id: `r${item.id}`, "aria-selected": String(selected),
     onclick: () => { select(i); }, ondblclick: () => copySelected() });
   if (state.asking === item.id) {
     node.className = "row asking";
@@ -289,7 +346,7 @@ function rowFor(item, i) {
   }
   const when = state.copied === item.id
     ? h("span", { class: "done" }, icon("check"), "Copied") : h("span", { class: "when" }, ago(item.created_ms));
-  node.append(h("span", { class: "kind", title: KIND_LABEL[item.kind] }, icon(item.kind)),
+  node.append(marker(item.kind),
     h("span", { class: mono(item.kind) ? "pv mono" : "pv" }, item.preview), when);
   return node;
 }
@@ -312,10 +369,10 @@ function select(i) {
 
 async function renderDetail(swap = true) {
   const item = state.items[state.sel];
-  if (state.phase !== "unlocked") {
-    return el.detail.replaceChildren(h("div", { class: "detail-bars", "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i"), h("i")));
-  }
-  if (!item) return el.detail.replaceChildren(h("p", { class: "detail-empty" }, state.items.length ? "Select a clip to read it here." : ""));
+  el.meta.replaceChildren();
+  delete block(".clip-pane").dataset.kind;
+  if (state.phase !== "unlocked") return el.detail.replaceChildren();
+  if (!item) return el.detail.replaceChildren(h("p", { class: "detail-empty" }, state.items.length ? "Select a clip to read it here." : "Nothing to show yet."));
   let full;
   try {
     full = await api(`/api/item?id=${item.id}`);
@@ -329,13 +386,13 @@ async function renderDetail(swap = true) {
     bodyBox.append(h("p", { class: "detail-note" },
       `Showing the first ${full.text.length.toLocaleString()} of ${full.chars.toLocaleString()} characters. Copy still copies all of it.`));
   }
-  el.detail.className = "detail-pane";
+  block(".clip-pane").dataset.kind = full.kind;
+  el.meta.replaceChildren(marker(full.kind), h("span", { class: "kind-label" }, KIND_LABEL[full.kind]),
+    h("span", { class: "sep" }, "/"), h("span", { class: "num" }, `${full.chars.toLocaleString()} characters`),
+    h("span", { class: "sep" }, "/"), h("span", { class: "num" }, new Date(full.created_ms).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })));
+  el.detail.className = "clip-body";
   if (swap && !still()) { void el.detail.offsetWidth; el.detail.classList.add("detail-swap"); }
-  el.detail.replaceChildren(
-    h("div", { class: "detail-head" }, h("span", { class: "kind" }, icon(full.kind)), KIND_LABEL[full.kind],
-      h("span", { class: "sep" }, "/"), h("span", { class: "num" }, `${full.chars.toLocaleString()} characters`),
-      h("span", { class: "grow" }), h("span", { class: "num" }, new Date(full.created_ms).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))),
-    bodyBox,
+  el.detail.replaceChildren(bodyBox,
     h("div", { class: "detail-foot" },
       h("button", { class: "btn brass", type: "button", onclick: copySelected }, icon("copy"), "Copy"),
       h("button", { class: "btn quiet danger", type: "button", onclick: () => askDelete(full.id) }, icon("trash"), "Delete")));
@@ -361,12 +418,14 @@ async function copySelected() {
 function askDelete(id) {
   state.asking = id;
   renderList();
+  syncFocus();
   if (id !== null) el.live.textContent = "Delete this clip? Press Enter to delete, Escape to keep it.";
 }
 
 async function confirmDelete() {
   const id = state.asking;
   state.asking = null;
+  syncFocus();
   try {
     await api("/api/delete", { id });
   } catch (e) {
@@ -415,6 +474,7 @@ el.lock.addEventListener("click", async () => {
 });
 
 document.addEventListener("keydown", (e) => {
+  if (tour.isOpen()) return;
   const open = state.phase === "unlocked";
   if (e.key === "/" && open && document.activeElement !== el.q) { e.preventDefault(); el.q.focus(); el.q.select(); return; }
   if (!open) return;
@@ -430,6 +490,7 @@ document.addEventListener("keydown", (e) => {
     askDelete(state.items[state.sel].id);
   } else if (e.key === "Escape") {
     if (state.asking !== null) askDelete(null);
+    else if (focusActive()) dismissFocus();
     else if (el.q.value) { el.q.value = ""; search(""); }
     else el.q.blur();
   }
@@ -451,9 +512,84 @@ el.list.addEventListener("scroll", () => {
   try {
     const s = await api("/api/state");
     state.idleMinutes = Math.round(s.idle_seconds / 60) || state.idleMinutes;
-    if (!s.locked) unlockNow(); // reloaded mid-session: the server answers without a new prompt
+    state.demo = s.demo;
+    el.demo.hidden = !s.demo;
+    heroSync();
+    if (!s.locked) await unlockNow(); // reloaded mid-session: the server answers without a new prompt
   } catch (e) {
     return handleError(e);
   }
   poll = setInterval(refreshState, 5000);
+  let seen = true;
+  try { seen = localStorage.getItem("clipmind-tour") === "1"; } catch { seen = false; } // no storage: show it each visit
+  if (!seen) openTour();
 })();
+
+// --- focus mode and tour --------------------------------------------------------------------------------------
+
+const block = (sel) => document.querySelector(sel);
+let clipFocus = false, searchDismissed = false;
+
+function syncFocus() {
+  if (tour.isOpen()) return; // the tour owns focus mode while it runs
+  if (state.phase !== "unlocked") return clearFocus();
+  if (state.asking !== null) return focusOn(block(".list-pane"));
+  if (clipFocus) return focusOn(block(".clip-pane"));
+  if (document.activeElement === el.q && el.q.value && !searchDismissed) return focusOn(block(".search-block"), block(".list-pane"));
+  clearFocus();
+}
+
+function dismissFocus() {
+  clipFocus = false;
+  searchDismissed = true;
+  if (state.asking !== null) askDelete(null);
+  syncFocus();
+}
+
+el.q.addEventListener("input", () => { searchDismissed = false; syncFocus(); });
+el.q.addEventListener("focus", () => setTimeout(syncFocus));
+el.q.addEventListener("blur", () => setTimeout(syncFocus));
+block(".clip-pane").addEventListener("focusin", () => { clipFocus = true; searchDismissed = false; syncFocus(); });
+block(".clip-pane").addEventListener("focusout", (e) => {
+  if (!block(".clip-pane").contains(e.relatedTarget)) { clipFocus = false; syncFocus(); }
+});
+document.addEventListener("pointerdown", (e) => {
+  if (tour.isOpen() || !focusActive() || insideActive(e.target)) return;
+  dismissFocus(); // a click on the dimmed area brings everything back
+});
+
+function tourSteps() {
+  const open = state.phase === "unlocked";
+  const mins = state.idleMinutes;
+  return [
+    ...(open && !state.items.length && !state.demo ? [{
+      target: () => el.notice, title: "Start with demo data?",
+      body: "Your history is empty. Load made-up clips to try search, copy and delete. They live in a temporary folder that is deleted when clipmind ui stops.",
+      action: { label: "Use demo data", run: startDemo } }] : []),
+    { target: () => document.querySelector(".notice.over .box") || el.state, title: "History starts locked",
+      body: "Nothing is shown until Windows Hello approves it. Clips stay encrypted on disk and are only decrypted in this session." },
+    { cat: "control", target: () => block(".search-block"), title: "Search by meaning",
+      body: "Type what you remember, like plane ticket or tooth doctor. It matches meaning and exact words. Press / anywhere to jump here." },
+    { cat: "list", target: () => block(".list-pane"), title: "Your history, newest first",
+      body: "Up and Down move through the clips. Enter copies the clip back to the clipboard, marked private. Shift and Del asks before deleting." },
+    { cat: "detail", target: () => block(".clip-pane"), fallback: () => block(".list-pane"), title: "Read the whole clip",
+      body: "The Clip pane shows the full text, its type and when you copied it. Copy puts it back on the clipboard; Delete removes it from disk after you confirm." },
+    { target: () => (el.lock.hidden ? el.state : el.lock), title: "Lock it, or let it lock itself",
+      body: `Lock clears every clip from memory at once. After ${mins} minute${mins === 1 ? "" : "s"} without use it locks on its own and this server exits.` },
+    { target: () => el.help, title: "Use your own history",
+      body: "Start clipmind run to capture what you copy, then open this page with clipmind ui. Demo data is only a throwaway copy.",
+      code: "clipmind ui" },
+  ];
+}
+
+function openTour(start = 0) {
+  const steps = tourSteps();
+  tour.open(steps, { start: start < 0 ? steps.length + start : start, close: () => {
+    try { localStorage.setItem("clipmind-tour", "1"); } catch { /* fine */ }
+    syncFocus();
+  } });
+}
+
+el.help.addEventListener("click", () => openTour());
+$("demo-use").addEventListener("click", () => openTour(-1));
+initPhysics();
