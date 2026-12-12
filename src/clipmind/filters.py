@@ -160,7 +160,8 @@ def card(text: str) -> bool:
 
 # --- Aadhaar --------------------------------------------------------------------------------------------------
 
-AADHAAR = re.compile(r"(?<!\d)(?<!\d\.)[2-9]\d{3}([ -]?)\d{4}\1\d{4}(?!\d|\.\d)")
+# A 12-digit run glued to another digit group by a space or dash is a slice of a longer number, not an Aadhaar.
+AADHAAR = re.compile(r"(?<!\d)(?<!\d[ .-])[2-9]\d{3}([ -]?)\d{4}\1\d{4}(?!\d|[ .-]\d)")
 _D = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5], [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
       [3, 4, 0, 1, 2, 8, 9, 5, 6, 7], [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
       [6, 5, 9, 8, 7, 1, 0, 4, 3, 2], [7, 6, 5, 9, 8, 2, 1, 0, 4, 3], [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
@@ -180,6 +181,7 @@ def verhoeff(digits: str) -> bool:
 def aadhaar(text: str) -> bool:
     # VIDs (16 digits) are skipped on purpose: they are made to be shared and revocable,
     # and a Verhoeff check would flag 1 in 10 of all 16-digit numbers.
+    text = UUID.sub(" ", text)  # a UUID's last group can be 12 digits after a hex letter
     return any(verhoeff(re.sub(r"\D", "", m.group())) for m in AADHAAR.finditer(text))
 
 

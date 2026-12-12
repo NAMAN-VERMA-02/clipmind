@@ -58,6 +58,11 @@ EC = ec.generate_private_key(ec.SECP256R1())
 ED = ed25519.Ed25519PrivateKey.generate()
 AADHAAR = verhoeff_complete("4829" + "1037" + "562")
 VISA = luhn_complete("4", 16)
+# Longer grouped numbers whose 12-digit slice passes Verhoeff (#9). Fresh values, not the held-out ones.
+GROUPED_16 = next(f"{AADHAAR[:4]}-{AADHAAR[4:8]}-{AADHAAR[8:]}-{t:04d}" for t in range(10**4)
+                  if not filters.luhn(AADHAAR + f"{t:04d}"))
+UUIDS = [f"{rand(8, '0123456789abcdef')}-{rand(4, '0123456789abcdef')}-4{rand(3, '0123456789abcdef')}-{end}-{AADHAAR}"
+         for end in ("9b17", "9b1f")]  # the group before the 12 digits ends in a digit, then a hex letter
 
 SECRETS = {
     "private_key": [
@@ -96,7 +101,8 @@ SECRETS = {
         "4111\u200b1111\u200b1111\u200b1111",  # zero-width spaces
     ],
     "aadhaar": [AADHAAR, f"{AADHAAR[:4]} {AADHAAR[4:8]} {AADHAAR[8:]}", f"{AADHAAR[:4]}-{AADHAAR[4:8]}-{AADHAAR[8:]}",
-                f"My Aadhaar is {AADHAAR[:4]} {AADHAAR[4:8]} {AADHAAR[8:]}."],
+                f"My Aadhaar is {AADHAAR[:4]} {AADHAAR[4:8]} {AADHAAR[8:]}.",
+                f"Aadhaar: {AADHAAR[:4]}-{AADHAAR[4:8]}-{AADHAAR[8:]}, Ph: 98765 43210"],
     "pan": ["ABCPE1234F", "PAN: AAACB7731K", "my pan is BNZPM2501F."],
     "otp": ["482913", "482 913", "  48291374 ", "Your OTP is 482913.", "123456 is your verification code for Swiggy",
             "Use 4829 as your one-time password", "\uff14\uff18\uff12\uff19\uff11\uff13", "OTP is 482 913."],
@@ -127,7 +133,7 @@ SAFE = {
     "card": ["Order 4111 1111 1111 1112", "1234-5678-9012-3456", "978-93-5019-482-7", "Ph: 9876543210, Alt: 9123456780",
              "490154203237518", "Batch 2022-2026, roll 2200290100145"],
     "aadhaar": ["1234 5678 9012", verhoeff_complete("4829" + "1037" + "562")[:-1] + "x", "Call 9876 5432 10",
-                "XXXX XXXX 4321"],
+                "XXXX XXXX 4321", GROUPED_16, GROUPED_16.replace("-", " "), *UUIDS],
     "pan": ["ABCDE1234F", "abcpe1234f", "GSTIN 07ABCPE1234F1Z5", "MH02AB1234"],
     "otp": ["2024", "8080", "Room 1204", "Call me at 9:30", "₹125000 only", "Invoice 20240311", "PIN: 4521",
             "otp verification failed", "The OTP feature shipped in v2.3.1", "We sent an OTP to +91 98765 43210"],
