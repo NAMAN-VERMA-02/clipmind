@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "clipmind"
 version = "0.1.0"
-description = "Clipboard history for Windows that you search by meaning. Never stores secrets, encrypted and Windows Hello-gated, no network code."
+description = "Clipboard history for Windows that you search by meaning. Filters out secrets it can recognise, encrypted and Windows Hello-gated, no network code."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

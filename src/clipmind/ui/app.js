@@ -321,7 +321,7 @@ function heroSync() {
   $("hero-b").textContent = state.demo ? "Use my data" : "How it works";
   $("hero-line").textContent = state.demo
     ? "42 sample clips are loaded: notes, code and links. Search them by what they mean, not just the words."
-    : "Clipboard history you search by meaning. Secrets are never stored, and it all stays locked behind Windows Hello.";
+    : "Clipboard history you search by meaning. Recognisable secrets are dropped before storage, and it all stays locked behind Windows Hello.";
 }
 $("hero-a").addEventListener("click", () => {
   if (!state.demo) return startDemo();
