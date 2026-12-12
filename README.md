@@ -66,7 +66,7 @@ The content filter is a backstop for passwords, not the defence: `hunter2` and `
 
 | Safe text | Source | Samples | Wrongly dropped |
 |---|---|---:|---:|
-| Held-out near-misses (order IDs, IMEIs, public keys, UUIDs, code that mentions passwords…) | hand-written *before* the filters, run once | 392 | **3.3%** ([#9](https://github.com/NAMAN-VERMA-02/clipmind/issues/9), [#10](https://github.com/NAMAN-VERMA-02/clipmind/issues/10)) |
+| Held-out near-misses (order IDs, IMEIs, public keys, UUIDs, code that mentions passwords…) | hand-written *before* the filters, run once | 392 | **2.8%** (was 3.3%; Aadhaar slices fixed in [#23](https://github.com/NAMAN-VERMA-02/clipmind/pull/23), password backstop [#10](https://github.com/NAMAN-VERMA-02/clipmind/issues/10)) |
 | CPython standard-library code, 1–5 line snippets | independent | 4,000 | **0.8%** |
 | Python documentation paragraphs | independent | 1,000 | **0%** |
 

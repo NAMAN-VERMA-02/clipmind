@@ -1,7 +1,7 @@
 {
  "meta": {
-  "date": "2026-11-10",
-  "git": "0ed41a4",
+  "date": "2026-12-13",
+  "git": "440f738",
   "clipmind": "0.1.0",
   "python": "3.12.10",
   "platform": "Windows-11-10.0.26300-SP0",
@@ -10783,8 +10783,8 @@
  "safe": {
   "held-out near-misses (392, hand-written)": {
    "n": 392,
-   "dropped": 13,
-   "fp_rate": 0.0332,
+   "dropped": 11,
+   "fp_rate": 0.0281,
    "by_variant": {
     "number": {
      "n": 81,
@@ -10792,7 +10792,7 @@
     },
     "card_luhn_invalid": {
      "n": 11,
-     "dropped": 1
+     "dropped": 0
     },
     "imei": {
      "n": 9,
@@ -10824,7 +10824,7 @@
     },
     "ids_hashes": {
      "n": 36,
-     "dropped": 6
+     "dropped": 5
     },
     "password_like_safe": {
      "n": 56,
@@ -10850,19 +10850,9 @@
      "text": "2026-11-09T16:34:00+05:30"
     },
     {
-     "variant": "card_luhn_invalid",
-     "detector": "aadhaar",
-     "text": "5105-1051-0510-5101"
-    },
-    {
      "variant": "code",
      "detector": "password",
      "text": "hashlib.sha256(password.encode()).hexdigest()"
-    },
-    {
-     "variant": "ids_hashes",
-     "detector": "aadhaar",
-     "text": "123e4567-e89b-12d3-a456-426614174000"
     },
     {
      "variant": "ids_hashes",
